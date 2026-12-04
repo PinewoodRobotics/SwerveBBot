@@ -14,18 +14,26 @@ import org.wpilib.math.kinematics.SwerveModulePosition;
 
 /** Represents a swerve drive style drivetrain. */
 public class Drivetrain {
-  public static final double MAX_VELOCITY = 3.0; // 3 meters per second
-  public static final double MAX_ANGULAR_VELOCITY = Math.PI; // 1/2 rotation per second
+  public static final double MAX_VELOCITY = SwerveConstants.kMaxVelocity;
+  public static final double MAX_ANGULAR_VELOCITY = SwerveConstants.kMaxAngularVelocity;
 
   private final Translation2d frontLeftLocation  = new Translation2d(SwerveConstants.kFrontLeftx,  SwerveConstants.kFrontLefty);
   private final Translation2d frontRightLocation = new Translation2d(SwerveConstants.kFrontRightx, SwerveConstants.kFrontRighty);
   private final Translation2d backLeftLocation   = new Translation2d(SwerveConstants.kBackLeftx,   SwerveConstants.kBackLefty);
   private final Translation2d backRightLocation  = new Translation2d(SwerveConstants.kBackRightx,  SwerveConstants.kBackRighty);
 
-  private final SwerveModule frontLeft = new SwerveModule(SwerveConstants.kFrontLeftDriveMotorCanID, SwerveConstants.kFrontLeftTurningMotorCanID, SwerveConstants.kFrontLeftTurningEncoderCanID); //encoder channels still need fixing
-  private final SwerveModule frontRight = new SwerveModule(SwerveConstants.kFrontRightDriveMotorCanID, SwerveConstants.kFrontRightTurningMotorCanID, SwerveConstants.kFrontRightTurningEncoderCanID);
-  private final SwerveModule backLeft = new SwerveModule(SwerveConstants.kRearLeftDriveMotorCanID, SwerveConstants.kRearLeftTurningMotorCanID, SwerveConstants.kRearLeftTurningEncoderCanID);
-  private final SwerveModule backRight = new SwerveModule(SwerveConstants.kRearRightDriveMotorCanID, SwerveConstants.kRearRightTurningMotorCanID, SwerveConstants.kRearRightTurningEncoderCanID);
+  private final SwerveModule frontLeft = new SwerveModule("FrontLeft",
+      SwerveConstants.kFrontLeftDriveMotorCanID, SwerveConstants.kFrontLeftTurningMotorCanID, SwerveConstants.kFrontLeftTurningEncoderCanID,
+      SwerveConstants.kFrontLeftEncoderOffset, SwerveConstants.kFrontLeftDriveInverted);
+  private final SwerveModule frontRight = new SwerveModule("FrontRight",
+      SwerveConstants.kFrontRightDriveMotorCanID, SwerveConstants.kFrontRightTurningMotorCanID, SwerveConstants.kFrontRightTurningEncoderCanID,
+      SwerveConstants.kFrontRightEncoderOffset, SwerveConstants.kFrontRightDriveInverted);
+  private final SwerveModule backLeft = new SwerveModule("BackLeft",
+      SwerveConstants.kRearLeftDriveMotorCanID, SwerveConstants.kRearLeftTurningMotorCanID, SwerveConstants.kRearLeftTurningEncoderCanID,
+      SwerveConstants.kRearLeftEncoderOffset, SwerveConstants.kRearLeftDriveInverted);
+  private final SwerveModule backRight = new SwerveModule("BackRight",
+      SwerveConstants.kRearRightDriveMotorCanID, SwerveConstants.kRearRightTurningMotorCanID, SwerveConstants.kRearRightTurningEncoderCanID,
+      SwerveConstants.kRearRightEncoderOffset, SwerveConstants.kRearRightDriveInverted);
 
   private final OnboardIMU imu = new OnboardIMU(OnboardIMU.MountOrientation.FLAT);
 
@@ -66,6 +74,10 @@ public class Drivetrain {
    */
   public void drive(
       double xVelocity, double yVelocity, double rot, boolean fieldRelative, double period) {
+    if (SwerveConstants.kCalibrationMode) {
+      stop();
+      return;
+    }
     var chassisVelocities = new ChassisVelocities(xVelocity, yVelocity, rot);
     if (fieldRelative) {
       chassisVelocities = chassisVelocities.toRobotRelative(imu.getRotation2d());
@@ -80,6 +92,22 @@ public class Drivetrain {
     frontRight.setDesiredVelocity(velocities[1]);
     backLeft.setDesiredVelocity(velocities[2]);
     backRight.setDesiredVelocity(velocities[3]);
+  }
+
+  /** Commands zero voltage to every module. */
+  public void stop() {
+    frontLeft.stop();
+    frontRight.stop();
+    backLeft.stop();
+    backRight.stop();
+  }
+
+  /** Publishes every module's readings to NetworkTables under Swerve/. */
+  public void publishTelemetry() {
+    frontLeft.publishTelemetry();
+    frontRight.publishTelemetry();
+    backLeft.publishTelemetry();
+    backRight.publishTelemetry();
   }
 
   /** Updates the field relative position of the robot. */
