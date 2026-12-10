@@ -20,9 +20,14 @@ public class Robot extends TimedRobot {
   private final SlewRateLimiter rotLimiter = new SlewRateLimiter(3);
 
   @Override
+  public void robotPeriodic() {
+    swerve.updateOdometry();
+    swerve.publishTelemetry();
+  }
+
+  @Override
   public void autonomousPeriodic() {
     driveWithJoystick(false);
-    swerve.updateOdometry();
   }
 
   @Override
@@ -30,7 +35,7 @@ public class Robot extends TimedRobot {
     if (controllerRight.getHID().getRawButtonPressed(4)){
         swerve.zeroHeading();
     }
-    driveWithJoystick(false);
+    driveWithJoystick(true);
 
   }
 

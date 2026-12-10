@@ -7,6 +7,11 @@ package first.robot;
 import com.revrobotics.spark.SparkMax;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.configs.CANcoderConfiguration;
+import com.ctre.phoenix6.signals.SensorDirectionValue;
+import org.wpilib.networktables.DoublePublisher;
+import org.wpilib.networktables.NetworkTable;
+import org.wpilib.networktables.NetworkTableInstance;
 import com.ctre.phoenix6.hardware.CANcoder;
 import org.wpilib.hardware.bus.CANPort;
 import com.revrobotics.RelativeEncoder;
@@ -58,35 +63,58 @@ public class SwerveModule {
               MODULE_MAX_ANGULAR_VELOCITY, MODULE_MAX_ANGULAR_ACCELERATION));
 
   // Gains are for example purposes only - must be determined for your own robot!
-  private final SimpleMotorFeedforward driveFeedforward = new SimpleMotorFeedforward(1, 3);
+  // kS kept small for first bring-up (was 1 V, which jerks the modules).
+  private final SimpleMotorFeedforward driveFeedforward = new SimpleMotorFeedforward(0.15, 3);
   private final SimpleMotorFeedforward turnFeedforward = new SimpleMotorFeedforward(0.1, 0.5);
+
+  private final double magnetOffset;
+  private final DoublePublisher absRotationsPub;
+  private final DoublePublisher angleDegPub;
+  private final DoublePublisher desiredAngleDegPub;
+  private final DoublePublisher suggestedOffsetPub;
+  private final DoublePublisher driveVelocityPub;
+  private double desiredAngleDeg = 0;
 
   /**
    * Constructs a SwerveModule with a drive motor, turning motor, drive encoder and turning encoder.
    *
    * @param driveMotorCanId CAN ID for the drive motor.
    * @param turningMotorCanId CAN ID for the turning motor.
+   * @param turningEncoderCanId CAN ID for the CANcoder.
+   * @param magnetOffset CANcoder offset in rotations (see SwerveConstants).
+   * @param driveInverted whether the drive motor is inverted.
    */
   public SwerveModule(
+      String name,
       int driveMotorCanId,
       int turningMotorCanId,
-      int turningEncoderCanId
+      int turningEncoderCanId,
+      double magnetOffset,
+      boolean driveInverted
       ) {
+      this.magnetOffset = magnetOffset;
       driveMotor = new SparkMax(CANPort.CAN_S0, driveMotorCanId, MotorType.kBrushless);
       turningMotor = new SparkMax(CANPort.CAN_S0, turningMotorCanId, MotorType.kBrushless); // need to fix S0
       turningEncoder = new CANcoder(turningEncoderCanId, new CANBus(CANPort.CAN_S0));  
 
+      // Always write a known config so old settings stored on the CANcoder can't affect us.
+      CANcoderConfiguration encoderConfig = new CANcoderConfiguration();
+      encoderConfig.MagnetSensor.MagnetOffset = magnetOffset;
+      encoderConfig.MagnetSensor.SensorDirection = SensorDirectionValue.CounterClockwise_Positive;
+      encoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 0.5; // report [-0.5, 0.5)
+      turningEncoder.getConfigurator().apply(encoderConfig);
+
       driveConfig = new SparkMaxConfig();
       driveConfig.idleMode(IdleMode.kBrake);
       driveConfig.smartCurrentLimit(40);
-      driveConfig.inverted(false); 
+      driveConfig.inverted(driveInverted); 
 
       driveMotor.configure(driveConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
       
       turningConfig = new SparkMaxConfig();
       turningConfig.idleMode(IdleMode.kBrake);
       turningConfig.smartCurrentLimit(20);
-      turningConfig.inverted(false);
+      turningConfig.inverted(SwerveConstants.kTurningMotorInverted);
 
       turningMotor.configure(turningConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
 
@@ -109,6 +137,35 @@ public class SwerveModule {
     // Limit the PID Controller's input range between -pi and pi and set the input
     // to be continuous.
     turningPIDController.enableContinuousInput(-Math.PI, Math.PI);
+
+    NetworkTable table = NetworkTableInstance.getDefault().getTable("Swerve").getSubTable(name);
+    absRotationsPub = table.getDoubleTopic("absRotations").publish();
+    angleDegPub = table.getDoubleTopic("angleDeg").publish();
+    desiredAngleDegPub = table.getDoubleTopic("desiredAngleDeg").publish();
+    suggestedOffsetPub = table.getDoubleTopic("suggestedOffset").publish();
+    driveVelocityPub = table.getDoubleTopic("driveVelocityMps").publish();
+  }
+
+  /** Publishes this module's readings to NetworkTables under Swerve/<name>/. */
+  public void publishTelemetry() {
+    double absRotations = turningEncoder.getAbsolutePosition().getValueAsDouble();
+    absRotationsPub.set(absRotations);
+    angleDegPub.set(absRotations * 360.0);
+    desiredAngleDegPub.set(desiredAngleDeg);
+    driveVelocityPub.set(getDriveVelocityMetersPerSec());
+    // The offset that would make the current wheel direction read as 0 (straight forward).
+    suggestedOffsetPub.set(wrapRotations(magnetOffset - absRotations));
+  }
+
+  /** Wraps rotations into [-0.5, 0.5). */
+  private static double wrapRotations(double rotations) {
+    return rotations - Math.floor(rotations + 0.5);
+  }
+
+  /** Commands zero voltage to both motors. */
+  public void stop() {
+    driveMotor.setVoltage(0);
+    turningMotor.setVoltage(0);
   }
   private double getTurningAngleRadians() {
     return turningEncoder.getAbsolutePosition().getValueAsDouble() * 2 * Math.PI;
@@ -163,13 +220,14 @@ public class SwerveModule {
 
     final double driveOutput =
         drivePIDController.calculate(getDriveVelocityMetersPerSec(), velocity.velocity)
-            + driveFeedforward.calculate(desiredVelocity.velocity);
+            + driveFeedforward.calculate(velocity.velocity);
 
     // Calculate the turning motor output from the turning PID controller and feedforward.
     final double turnOutput =
         turningPIDController.calculate(getTurningAngleRadians(), velocity.angle.getRadians())
             + turnFeedforward.calculate(turningPIDController.getSetpoint().velocity);
 
+    desiredAngleDeg = velocity.angle.getDegrees();
     driveMotor.setVoltage(driveOutput);
     turningMotor.setVoltage(turnOutput);
   }
