@@ -4,12 +4,20 @@
 
 package first.robot;
 
-import org.wpilib.hardware.imu.OnboardIMU;
+// import org.wpilib.hardware.imu.OnboardIMU;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.kinematics.SwerveDriveOdometry;
 import org.wpilib.math.kinematics.SwerveModulePosition;
+
+import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.hardware.Pigeon2;
+
+// import java.lang.classfile.instruction.NewPrimitiveArrayInstruction;
+
+import org.wpilib.hardware.bus.CANPort;
+
 
 
 /** Represents a swerve drive style drivetrain. */
@@ -27,7 +35,10 @@ public class Drivetrain {
   private final SwerveModule backLeft = new SwerveModule(SwerveConstants.kRearLeftDriveMotorCanID, SwerveConstants.kRearLeftTurningMotorCanID, SwerveConstants.kRearLeftTurningEncoderCanID);
   private final SwerveModule backRight = new SwerveModule(SwerveConstants.kRearRightDriveMotorCanID, SwerveConstants.kRearRightTurningMotorCanID, SwerveConstants.kRearRightTurningEncoderCanID);
 
-  private final OnboardIMU imu = new OnboardIMU(OnboardIMU.MountOrientation.FLAT);
+  // private final OnboardIMU imu = new OnboardIMU(OnboardIMU.MountOrientation.FLAT);
+  private final Pigeon2 imu = new Pigeon2(SwerveConstants.kPigeonCanID, new CANBus(CANPort.CAN_S0));
+  
+  
 
   private final SwerveDriveKinematics kinematics =
       new SwerveDriveKinematics(
@@ -53,7 +64,7 @@ public class Drivetrain {
  */
 
   public Drivetrain() {
-    imu.resetYaw();
+    imu.reset();
   }
 
   /**
@@ -93,4 +104,10 @@ public class Drivetrain {
           backRight.getPosition()
         });
   }
+
+  public void zeroHeading(){
+    imu.reset();
+  }
+
+  
 }

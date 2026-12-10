@@ -27,7 +27,11 @@ public class Robot extends TimedRobot {
 
   @Override
   public void teleopPeriodic() {
-    driveWithJoystick(true);
+    if (controllerRight.getHID().getRawButtonPressed(4)){
+        swerve.zeroHeading();
+    }
+    driveWithJoystick(false);
+
   }
 
 // Use for controllerRight & controllerLeft

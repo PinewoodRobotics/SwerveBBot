@@ -7,11 +7,11 @@ public class SwerveConstants {
     public final static double kFrontLeftx = 0.381;
     public final static double kFrontLefty = 0.381;
 
-    public final static double kFrontRightx = -0.381;
-    public final static double kFrontRighty = 0.381;
+    public final static double kFrontRightx = 0.381;
+    public final static double kFrontRighty = -0.381;
 
-    public final static double kBackLeftx = 0.381;
-    public final static double kBackLefty = -0.381;
+    public final static double kBackLeftx = -0.381;
+    public final static double kBackLefty = 0.381;
 
     public final static double kBackRightx = -0.381;
     public final static double kBackRighty = -0.381;
@@ -31,5 +31,8 @@ public class SwerveConstants {
     public final static int kFrontLeftTurningEncoderCanID = 3;
     public final static int kRearRightTurningEncoderCanID = 5;
     public final static int kFrontRightTurningEncoderCanID = 4;
+
+    // Pigeon CAN IDs
+    public final static int kPigeonCanID = 40;
 
 }
