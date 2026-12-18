@@ -31,9 +31,10 @@ public class SwerveModule {
   private static final double WHEEL_RADIUS = 0.0508; //need to fix these later
   private static final int ENCODER_RESOLUTION = 4096;
 
-  private static final double MODULE_MAX_ANGULAR_VELOCITY = Drivetrain.MAX_ANGULAR_VELOCITY;
+  private static final double MODULE_MAX_ANGULAR_VELOCITY =
+      10 * Math.PI; // radians per second
   private static final double MODULE_MAX_ANGULAR_ACCELERATION =
-      2 * Math.PI; // radians per second squared
+      20 * Math.PI; // radians per second squared
 
   private final SparkMax driveMotor;
   private final SparkMax turningMotor;
@@ -53,12 +54,11 @@ public class SwerveModule {
   // Gains are for example purposes only - must be determined for your own robot!
   private final PIDController drivePIDController = new PIDController(0.1, 0, 0); //need to fix these later
 
-  // Gains are for example purposes only - must be determined for your own robot!
-  private final ProfiledPIDController turningPIDController = //need to fix these later
+  private final ProfiledPIDController turningPIDController =
       new ProfiledPIDController(
-          1.5,
-          0.0015,
-          0.12,
+          5.0,
+          0.0,
+          0.1,
           new TrapezoidProfile.Constraints(
               MODULE_MAX_ANGULAR_VELOCITY, MODULE_MAX_ANGULAR_ACCELERATION));
 
