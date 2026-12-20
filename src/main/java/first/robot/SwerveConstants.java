@@ -11,7 +11,7 @@ public class SwerveConstants {
 
     // Kept low on purpose for first bring-up. Raise once the drivetrain behaves.
     public final static double kMaxVelocity = 1.0; // meters per second
-    public final static double kMaxAngularVelocity = Math.PI * 8; // radians per second (1/4 turn per second)
+    public final static double kMaxAngularVelocity = Math.PI * 1.5; // radians per second
 
     // ---------------------------------------------------------- MODULE LAYOUT
     // WPILib convention: +x is toward the robot's front, +y is toward the robot's left.
